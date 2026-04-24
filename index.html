@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dam & Reservoir Analysis System</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --bg: #F6F5F0;
+    --surface: #FFFFFF;
+    --surface2: #F0EEE8;
+    --border: #E2DED5;
+    --border2: #D0CCC0;
+    --text: #1C1B18;
+    --text2: #6B6760;
+    --text3: #9E9B94;
+    --green: #1A7A5E;
+    --green-bg: #E8F5F0;
+    --green-light: #A8D9C8;
+    --amber: #B86A00;
+    --amber-bg: #FFF3E0;
+    --amber-light: #FFD08A;
+    --red: #C0392B;
+    --red-bg: #FDECEA;
+    --red-light: #F5A89E;
+    --blue: #1A5F9E;
+    --blue-bg: #EBF3FC;
+    --blue-light: #90C2ED;
+    --accent: #1A7A5E;
+    --radius: 10px;
+    --radius-lg: 14px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ── TOPBAR ── */
+  .topbar {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 58px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .topbar-brand { display: flex; align-items: center; gap: 10px; }
+  .brand-icon {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: var(--green); display: flex; align-items: center;
+    justify-content: center; color: white; font-size: 16px;
+  }
+  .brand-name { font-size: 15px; font-weight: 600; color: var(--text); }
+  .brand-sub { font-size: 11px; color: var(--text3); margin-top: -2px; }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .live-badge {
+    background: var(--green-bg); color: var(--green);
+    font-size: 11px; font-weight: 600; padding: 4px 10px;
+    border-radius: 20px; display: flex; align-items: center; gap: 5px;
+    border: 1px solid var(--green-light);
+  }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 1.8s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .time-display { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text2); }
+
+  select {
+    padding: 6px 12px; border: 1px solid var(--border2); border-radius: var(--radius);
+    background: var(--surface); color: var(--text); font-family: 'DM Sans', sans-serif;
+    font-size: 13px; cursor: pointer; outline: none;
+  }
+  select:focus { border-color: var(--accent); }
+
+  /* ── MAIN LAYOUT ── */
+  .main { padding: 24px 28px; max-width: 1400px; margin: 0 auto; }
+
+  /* ── METRICS ROW ── */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .metric-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+    transition: box-shadow 0.2s;
+  }
+  .metric-card:hover { box-shadow: 0 3px 10px rgba(0,0,0,0.08); }
+  .metric-label { font-size: 11px; color: var(--text3); font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .metric-value { font-size: 22px; font-weight: 600; color: var(--text); line-height: 1.2; }
+  .metric-delta { font-size: 11px; margin-top: 5px; display: flex; align-items: center; gap: 3px; }
+  .delta-up { color: var(--green); }
+  .delta-warn { color: var(--amber); }
+  .delta-down { color: var(--red); }
+  .delta-neutral { color: var(--text3); }
+  .metric-bar { height: 3px; border-radius: 2px; background: var(--border); margin-top: 10px; overflow: hidden; }
+  .metric-bar-fill { height: 100%; border-radius: 2px; transition: width 0.6s ease; }
+
+  /* ── GRID LAYOUTS ── */
+  .grid-3-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .grid-full { margin-bottom: 16px; }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    box-shadow: var(--shadow);
+  }
+  .card-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 16px; }
+  .card-title { font-size: 14px; font-weight: 600; color: var(--text); }
+  .card-sub { font-size: 12px; color: var(--text3); margin-top: 2px; }
+
+  /* ── TABS ── */
+  .tabs {
+    display: flex; gap: 2px; border-bottom: 1px solid var(--border);
+    margin-bottom: 18px; overflow-x: auto;
+  }
+  .tab {
+    padding: 8px 16px; font-size: 13px; font-weight: 500; color: var(--text2);
+    border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer;
+    white-space: nowrap; transition: color 0.15s;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ── ALERTS ── */
+  .alert {
+    border-radius: var(--radius); padding: 12px 14px;
+    display: flex; align-items: flex-start; gap: 10px;
+    margin-bottom: 8px; font-size: 13px; line-height: 1.5;
+    border: 1px solid;
+  }
+  .alert:last-child { margin-bottom: 0; }
+  .alert-critical { background: var(--red-bg); color: var(--red); border-color: var(--red-light); }
+  .alert-warning { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-light); }
+  .alert-info { background: var(--blue-bg); color: var(--blue); border-color: var(--blue-light); }
+  .alert-success { background: var(--green-bg); color: var(--green); border-color: var(--green-light); }
+  .alert-icon { font-size: 15px; flex-shrink: 0; margin-top: 1px; }
+  .alert strong { font-weight: 600; }
+
+  /* ── PROGRESS BARS ── */
+  .zone-row { margin-bottom: 14px; }
+  .zone-row:last-child { margin-bottom: 0; }
+  .zone-labels { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 5px; }
+  .zone-name { color: var(--text2); }
+  .zone-pct { font-weight: 600; color: var(--text); }
+  .prog-track { height: 8px; background: var(--surface2); border-radius: 4px; overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 4px; transition: width 0.8s ease; }
+  .fill-green { background: var(--green); }
+  .fill-amber { background: var(--amber); }
+  .fill-red { background: var(--red); }
+  .fill-blue { background: var(--blue); }
+
+  /* ── UPLOAD ZONES ── */
+  .upload-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+  .upload-zone {
+    border: 1.5px dashed var(--border2); border-radius: var(--radius-lg);
+    padding: 20px 14px; text-align: center; cursor: pointer;
+    transition: all 0.2s; position: relative; overflow: hidden;
+  }
+  .upload-zone:hover { border-color: var(--accent); background: var(--green-bg); }
+  .upload-zone.loaded { border-style: solid; border-color: var(--green); background: var(--green-bg); }
+  .upload-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+  .uz-icon { font-size: 26px; margin-bottom: 6px; }
+  .uz-label { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+  .uz-hint { font-size: 11px; color: var(--text3); }
+  .uz-filename { font-size: 11px; color: var(--green); font-weight: 500; margin-top: 4px; display: none; }
+
+  /* ── FILE LIST ── */
+  .file-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .file-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 9px 12px; background: var(--surface2);
+    border-radius: var(--radius); border: 1px solid var(--border); font-size: 12px;
+  }
+  .file-name { font-weight: 500; color: var(--text); font-family: 'DM Mono', monospace; font-size: 11px; }
+  .file-size { color: var(--text3); font-size: 11px; }
+  .badge {
+    font-size: 10px; font-weight: 600; padding: 3px 8px;
+    border-radius: 12px; letter-spacing: 0.04em;
+  }
+  .badge-ready { background: var(--green-bg); color: var(--green); }
+  .badge-pending { background: var(--amber-bg); color: var(--amber); }
+  .badge-error { background: var(--red-bg); color: var(--red); }
+  .badge-processing { background: var(--blue-bg); color: var(--blue); }
+
+  /* ── BUTTONS ── */
+  .btn {
+    padding: 8px 16px; border-radius: var(--radius); font-family: 'DM Sans', sans-serif;
+    font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid var(--border2);
+    background: var(--surface); color: var(--text); transition: all 0.15s;
+  }
+  .btn:hover { background: var(--surface2); border-color: var(--border2); }
+  .btn-primary { background: var(--green); color: white; border-color: var(--green); }
+  .btn-primary:hover { background: #155f49; border-color: #155f49; }
+  .btn-amber { background: var(--amber); color: white; border-color: var(--amber); }
+  .btn-amber:hover { background: #9a5700; }
+  .btn-row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+
+  /* ── TABLE ── */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .data-table th {
+    font-weight: 600; color: var(--text3); text-align: left;
+    padding: 8px 10px; border-bottom: 1px solid var(--border);
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .data-table td { padding: 9px 10px; color: var(--text); border-bottom: 1px solid var(--border); }
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: var(--surface2); }
+
+  /* ── FORECAST ── */
+  .forecast-item {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px;
+  }
+  .forecast-item:last-child { border-bottom: none; }
+  .forecast-date { font-weight: 500; color: var(--text); min-width: 130px; }
+  .forecast-val { color: var(--text2); flex: 1; text-align: center; font-family: 'DM Mono', monospace; font-size: 12px; }
+  .risk-pill { padding: 3px 10px; border-radius: 12px; font-size: 11px; font-weight: 600; min-width: 80px; text-align: center; }
+  .risk-low { background: var(--green-bg); color: var(--green); }
+  .risk-mod { background: var(--amber-bg); color: var(--amber); }
+  .risk-high { background: var(--red-bg); color: var(--red); }
+
+  /* ── GAUGE RING ── */
+  .gauge-wrap { display: flex; align-items: center; gap: 16px; }
+  .gauge-svg { flex-shrink: 0; }
+  .gauge-info { flex: 1; }
+  .gauge-big { font-size: 28px; font-weight: 600; color: var(--text); }
+  .gauge-desc { font-size: 12px; color: var(--text3); margin-top: 2px; }
+
+  /* ── LEGEND ── */
+  .chart-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 10px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text2); }
+  .legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+
+  /* ── SUMMARY CARDS for analysis output ── */
+  .analysis-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+  .analysis-card {
+    border-radius: var(--radius); padding: 14px 16px; border: 1px solid;
+  }
+  .ana-green { background: var(--green-bg); border-color: var(--green-light); }
+  .ana-amber { background: var(--amber-bg); border-color: var(--amber-light); }
+  .ana-red { background: var(--red-bg); border-color: var(--red-light); }
+  .ana-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+  .ana-green .ana-title { color: var(--green); }
+  .ana-amber .ana-title { color: var(--amber); }
+  .ana-red .ana-title { color: var(--red); }
+  .ana-val { font-size: 20px; font-weight: 600; color: var(--text); }
+  .ana-sub { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+  /* ── LOADING OVERLAY ── */
+  .loading-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(246,245,240,0.85);
+    z-index: 200; align-items: center; justify-content: center; flex-direction: column; gap: 16px;
+  }
+  .loading-overlay.show { display: flex; }
+  .spinner {
+    width: 36px; height: 36px; border: 3px solid var(--border);
+    border-top-color: var(--green); border-radius: 50%; animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-size: 14px; color: var(--text2); font-weight: 500; }
+
+  /* ── SECTION LABEL ── */
+  .section-label {
+    font-size: 11px; font-weight: 600; color: var(--text3);
+    text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-label::after { content:''; flex:1; height:1px; background:var(--border); }
+
+  /* ── NOTIFICATION TOAST ── */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--text); color: white; padding: 12px 18px;
+    border-radius: var(--radius); font-size: 13px; font-weight: 500;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.15); z-index: 300;
+    transform: translateY(80px); opacity: 0; transition: all 0.3s ease;
+    max-width: 320px;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* ── CSV PREVIEW TABLE ── */
+  .csv-preview { overflow-x: auto; max-height: 200px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+  .csv-preview table { width: 100%; border-collapse: collapse; font-size: 11px; font-family: 'DM Mono', monospace; }
+  .csv-preview th { background: var(--surface2); padding: 6px 10px; border-bottom: 1px solid var(--border); color: var(--text2); font-weight: 600; position: sticky; top: 0; }
+  .csv-preview td { padding: 5px 10px; border-bottom: 1px solid var(--border); color: var(--text); }
+  .csv-preview tr:last-child td { border-bottom: none; }
+  .csv-preview tr:hover td { background: var(--surface2); }
+
+  /* ── REPORT OUTPUT ── */
+  #reportOutput { margin-top: 16px; }
+  .report-section { margin-bottom: 20px; }
+  .report-section-title { font-size: 14px; font-weight: 600; color: var(--text); margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .metrics-grid { grid-template-columns: repeat(3, 1fr); }
+    .grid-3-1, .grid-2 { grid-template-columns: 1fr; }
+    .upload-grid { grid-template-columns: 1fr 1fr; }
+    .analysis-grid { grid-template-columns: 1fr 1fr; }
+    .main { padding: 16px; }
+  }
+  @media (max-width: 600px) {
+    .metrics-grid { grid-template-columns: 1fr 1fr; }
+    .upload-grid { grid-template-columns: 1fr; }
+    .topbar { padding: 0 16px; }
+    .brand-sub { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOADING OVERLAY -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="spinner"></div>
+  <div class="loading-text" id="loadingText">Analysing data...</div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="topbar-brand">
+    <div class="brand-icon">💧</div>
+    <div>
+      <div class="brand-name">ReservoirIQ</div>
+      <div class="brand-sub">Dam & Reservoir Analysis System</div>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <div class="live-badge"><span class="live-dot"></span>Live</div>
+    <div class="time-display" id="clockDisplay"></div>
+    <select id="damSelect" onchange="switchDam(this.value)">
+      <option>Sardar Sarovar</option>
+      <option>Bhakra Nangal</option>
+      <option>Tehri Dam</option>
+      <option>Hirakud Dam</option>
+      <option>Koyna Dam</option>
+    </select>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- METRICS ROW -->
+  <div class="metrics-grid" id="metricsGrid">
+    <div class="metric-card">
+      <div class="metric-label">Current level</div>
+      <div class="metric-value" id="mLevel">131.2 m</div>
+      <div class="metric-delta delta-warn" id="mLevelD">▲ 0.4 m since yesterday</div>
+      <div class="metric-bar"><div class="metric-bar-fill fill-green" id="mLevelBar" style="width:78%"></div></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Capacity used</div>
+      <div class="metric-value" id="mCap">78%</div>
+      <div class="metric-delta delta-up" id="mCapD">▲ 2% from last week</div>
+      <div class="metric-bar"><div class="metric-bar-fill fill-green" id="mCapBar" style="width:78%"></div></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Inflow rate</div>
+      <div class="metric-value" id="mInflow">4,820 m³/s</div>
+      <div class="metric-delta delta-warn" id="mInflowD">▲ 12% above seasonal avg</div>
+      <div class="metric-bar"><div class="metric-bar-fill fill-amber" id="mInflowBar" style="width:72%"></div></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Outflow rate</div>
+      <div class="metric-value" id="mOutflow">3,210 m³/s</div>
+      <div class="metric-delta delta-neutral" id="mOutflowD">Within discharge limits</div>
+      <div class="metric-bar"><div class="metric-bar-fill fill-blue" id="mOutflowBar" style="width:55%"></div></div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Rainfall (24h)</div>
+      <div class="metric-value" id="mRain">38 mm</div>
+      <div class="metric-delta delta-warn" id="mRainD">Above seasonal normal</div>
+      <div class="metric-bar"><div class="metric-bar-fill fill-amber" id="mRainBar" style="width:65%"></div></div>
+    </div>
+  </div>
+
+  <!-- ALERTS + CAPACITY -->
+  <div class="grid-3-1">
+    <div class="card">
+      <div class="card-header">
+        <div><div class="card-title">Active alerts</div><div class="card-sub" id="alertTime">Last checked: 09:42 AM IST</div></div>
+        <button class="btn" onclick="refreshAlerts()">↺ Refresh</button>
+      </div>
+      <div id="alertContainer">
+        <div class="alert alert-warning"><span class="alert-icon">⚠</span><div><strong>High inflow warning</strong> — Inflow has exceeded 4,500 m³/s for 3 consecutive hours. Monitor downstream discharge valves and notify flood control team.</div></div>
+        <div class="alert alert-info"><span class="alert-icon">ℹ</span><div><strong>Agricultural demand peak</strong> — Kharif irrigation demand expected to peak in next 48 hours. Coordinate release schedule with district agriculture office.</div></div>
+        <div class="alert alert-info"><span class="alert-icon">ℹ</span><div><strong>Sediment monitoring due</strong> — Scheduled quarterly sedimentation survey overdue by 6 days. Contact hydrological survey team.</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div><div class="card-title">Zone capacity</div><div class="card-sub">Real-time status</div></div>
+      </div>
+      <div class="zone-row">
+        <div class="zone-labels"><span class="zone-name">Dead storage</span><span class="zone-pct">100%</span></div>
+        <div class="prog-track"><div class="prog-fill fill-blue" style="width:100%"></div></div>
+      </div>
+      <div class="zone-row">
+        <div class="zone-labels"><span class="zone-name">Live storage</span><span class="zone-pct" id="livePct">76%</span></div>
+        <div class="prog-track"><div class="prog-fill fill-green" id="liveFill" style="width:76%"></div></div>
+      </div>
+      <div class="zone-row">
+        <div class="zone-labels"><span class="zone-name">Flood cushion used</span><span class="zone-pct" id="floodPct">78%</span></div>
+        <div class="prog-track"><div class="prog-fill fill-amber" id="floodFill" style="width:78%"></div></div>
+      </div>
+      <div class="zone-row">
+        <div class="zone-labels"><span class="zone-name">Spillway margin</span><span class="zone-pct" id="spillPct">Safe — 35%</span></div>
+        <div class="prog-track"><div class="prog-fill fill-green" id="spillFill" style="width:35%"></div></div>
+      </div>
+      <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border); font-size:11px; color:var(--text3); line-height:1.8;">
+        <div>Full Reservoir Level (FRL): <strong style="color:var(--text)">138.68 m</strong></div>
+        <div>Maximum Water Level (MWL): <strong style="color:var(--text)">140.21 m</strong></div>
+        <div>Minimum Draw-down Level: <strong style="color:var(--text)">110.64 m</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CHART ROW -->
+  <div class="grid-3-1" style="margin-bottom:16px">
+    <div class="card">
+      <div class="card-header">
+        <div><div class="card-title">Water level & inflow trend</div><div class="card-sub">Last 14 days</div></div>
+        <div style="display:flex;gap:6px">
+          <button class="btn" id="btnLevel" onclick="showChart('level')">Level</button>
+          <button class="btn" id="btnFlow" onclick="showChart('flow')">Flow rate</button>
+        </div>
+      </div>
+      <div class="chart-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#1A7A5E"></div>Water level (m)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#1A5F9E;"></div>Inflow (×100 m³/s)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#C0392B; height:3px; margin-top:3px;"></div>FRL (138.68 m)</div>
+      </div>
+      <div style="position:relative;height:220px">
+        <canvas id="levelChart" role="img" aria-label="Water level and inflow trend over 14 days">Water level trend chart.</canvas>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div><div class="card-title">Inflow vs outflow</div><div class="card-sub">Monthly balance (MCM)</div></div>
+      </div>
+      <div style="position:relative;height:260px">
+        <canvas id="balanceChart" role="img" aria-label="Monthly inflow vs outflow balance chart">Monthly flow balance.</canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABBED SECTION -->
+  <div class="card grid-full">
+    <div class="card-header">
+      <div><div class="card-title">Analysis modules</div></div>
+    </div>
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('upload',this)">📂 Data upload</div>
+      <div class="tab" onclick="switchTab('agricultural',this)">🌾 Agricultural</div>
+      <div class="tab" onclick="switchTab('forecast',this)">📈 Forecast</div>
+      <div class="tab" onclick="switchTab('discharge',this)">🔧 Discharge log</div>
+      <div class="tab" onclick="switchTab('report',this)">📋 Full report</div>
+    </div>
+
+    <!-- UPLOAD PANEL -->
+    <div class="panel active" id="panel-upload">
+      <div class="section-label">Upload CSV data files</div>
+      <div class="upload-grid">
+        <div class="upload-zone" id="uz-weather">
+          <input type="file" accept=".csv" onchange="handleFileUpload(this,'weather')">
+          <div class="uz-icon">⛅</div>
+          <div class="uz-label">Weather data</div>
+          <div class="uz-hint">rainfall, temperature, wind speed</div>
+          <div class="uz-filename" id="fn-weather"></div>
+        </div>
+        <div class="upload-zone" id="uz-agricultural">
+          <input type="file" accept=".csv" onchange="handleFileUpload(this,'agricultural')">
+          <div class="uz-icon">🌾</div>
+          <div class="uz-label">Agricultural data</div>
+          <div class="uz-hint">crop area, water demand, district</div>
+          <div class="uz-filename" id="fn-agricultural"></div>
+        </div>
+        <div class="upload-zone" id="uz-dam">
+          <input type="file" accept=".csv" onchange="handleFileUpload(this,'dam')">
+          <div class="uz-icon">💧</div>
+          <div class="uz-label">Dam sensor data</div>
+          <div class="uz-hint">level, inflow, outflow, pressure</div>
+          <div class="uz-filename" id="fn-dam"></div>
+        </div>
+      </div>
+
+      <div class="section-label" style="margin-top:16px">Current files</div>
+      <div class="file-list" id="fileList">
+        <div class="file-item">
+          <div>
+            <div class="file-name">weather_apr2026.csv</div>
+            <div class="file-size">14 days · 8 columns · 336 rows</div>
+          </div>
+          <span class="badge badge-ready">Ready</span>
+        </div>
+        <div class="file-item">
+          <div>
+            <div class="file-name">agri_demand_kharif2026.csv</div>
+            <div class="file-size">4 districts · 6 columns · 24 rows</div>
+          </div>
+          <span class="badge badge-ready">Ready</span>
+        </div>
+        <div class="file-item">
+          <div>
+            <div class="file-name">sensor_log_today.csv</div>
+            <div class="file-size">Awaiting upload</div>
+          </div>
+          <span class="badge badge-pending">Pending</span>
+        </div>
+      </div>
+
+      <!-- CSV Preview area -->
+      <div id="csvPreviewArea" style="display:none;margin-bottom:14px">
+        <div class="section-label">Data preview</div>
+        <div class="csv-preview" id="csvPreviewTable"></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn" onclick="showSampleData()">Load sample data</button>
+        <button class="btn" onclick="previewData()">Preview CSV</button>
+        <button class="btn-primary btn" onclick="runAnalysis()">▶ Run analysis</button>
+      </div>
+    </div>
+
+    <!-- AGRICULTURAL PANEL -->
+    <div class="panel" id="panel-agricultural">
+      <div class="analysis-grid">
+        <div class="analysis-card ana-green">
+          <div class="ana-title">Total allocated</div>
+          <div class="ana-val">637 MCM</div>
+          <div class="ana-sub">3 of 4 districts fully met</div>
+        </div>
+        <div class="analysis-card ana-amber">
+          <div class="ana-title">Demand deficit</div>
+          <div class="ana-val">47 MCM</div>
+          <div class="ana-sub">Vadodara district shortfall</div>
+        </div>
+        <div class="analysis-card ana-red">
+          <div class="ana-title">Efficiency gap</div>
+          <div class="ana-val">12.4%</div>
+          <div class="ana-sub">Below target efficiency ratio</div>
+        </div>
+      </div>
+      <div class="chart-legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#1A7A5E"></div>Scheduled release (MCM)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#B86A00"></div>Actual demand (MCM)</div>
+      </div>
+      <div style="position:relative;height:200px;margin-bottom:16px">
+        <canvas id="agriChart" role="img" aria-label="Bar chart comparing irrigation release vs demand by month">Irrigation release vs demand.</canvas>
+      </div>
+      <div class="section-label">District-level breakdown</div>
+      <table class="data-table">
+        <thead>
+          <tr><th>District</th><th>Crop area (ha)</th><th>Demand (MCM)</th><th>Allocated (MCM)</th><th>Efficiency</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Bharuch</td><td>42,000</td><td>185</td><td>180</td><td>97.3%</td><td><span class="badge badge-ready">Met</span></td></tr>
+          <tr><td>Narmada</td><td>38,200</td><td>162</td><td>145</td><td>89.5%</td><td><span class="badge badge-pending">Partial</span></td></tr>
+          <tr><td>Anand</td><td>51,000</td><td>214</td><td>214</td><td>100%</td><td><span class="badge badge-ready">Met</span></td></tr>
+          <tr><td>Vadodara</td><td>29,800</td><td>128</td><td>98</td><td>76.6%</td><td><span class="badge badge-error">Deficit</span></td></tr>
+        </tbody>
+      </table>
+      <div class="btn-row">
+        <button class="btn-amber btn" onclick="exportTable('agri')">Export CSV</button>
+        <button class="btn-primary btn" onclick="generateAgriReport()">Generate report</button>
+      </div>
+    </div>
+
+    <!-- FORECAST PANEL -->
+    <div class="panel" id="panel-forecast">
+      <div style="margin-bottom:14px">
+        <div style="font-size:13px; color:var(--text2); margin-bottom:12px">7-day inflow forecast based on IMD weather model — updated 06:00 IST</div>
+        <div style="position:relative;height:180px;margin-bottom:16px">
+          <canvas id="forecastChart" role="img" aria-label="7-day inflow forecast bar chart">7-day inflow forecast.</canvas>
+        </div>
+      </div>
+      <div class="section-label">Daily risk summary</div>
+      <div id="forecastList">
+        <div class="forecast-item"><span class="forecast-date">Fri Apr 25</span><span class="forecast-val">4,920 m³/s · 22 mm rain</span><span class="risk-pill risk-low">Low risk</span></div>
+        <div class="forecast-item"><span class="forecast-date">Sat Apr 26</span><span class="forecast-val">5,200 m³/s · 35 mm rain</span><span class="risk-pill risk-mod">Moderate</span></div>
+        <div class="forecast-item"><span class="forecast-date">Sun Apr 27</span><span class="forecast-val">6,800 m³/s · 58 mm rain</span><span class="risk-pill risk-high">High risk</span></div>
+        <div class="forecast-item"><span class="forecast-date">Mon Apr 28</span><span class="forecast-val">7,400 m³/s · 72 mm rain</span><span class="risk-pill risk-high">High risk</span></div>
+        <div class="forecast-item"><span class="forecast-date">Tue Apr 29</span><span class="forecast-val">5,600 m³/s · 41 mm rain</span><span class="risk-pill risk-mod">Moderate</span></div>
+        <div class="forecast-item"><span class="forecast-date">Wed Apr 30</span><span class="forecast-val">4,100 m³/s · 18 mm rain</span><span class="risk-pill risk-low">Low risk</span></div>
+        <div class="forecast-item"><span class="forecast-date">Thu May 1</span><span class="forecast-val">3,800 m³/s · 10 mm rain</span><span class="risk-pill risk-low">Low risk</span></div>
+      </div>
+      <div class="alert alert-warning" style="margin-top:14px">
+        <span class="alert-icon">⚠</span>
+        <div><strong>Action recommended:</strong> High inflow on Apr 27–28 may require controlled pre-release of 1,500–2,000 m³/s to maintain flood cushion. Initiate coordination with downstream district collectors.</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn" onclick="exportForecast()">Export forecast</button>
+        <button class="btn-amber btn" onclick="generateDischargeSchedule()">Generate discharge schedule</button>
+      </div>
+    </div>
+
+    <!-- DISCHARGE LOG PANEL -->
+    <div class="panel" id="panel-discharge">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+        <div style="font-size:13px;color:var(--text2)">Recent discharge operations — Sardar Sarovar</div>
+        <div style="display:flex;gap:8px">
+          <select id="dischargeFilter" onchange="filterDischarge(this.value)" style="font-size:12px">
+            <option value="all">All operations</option>
+            <option value="irrigation">Irrigation</option>
+            <option value="hydro">Hydropower</option>
+            <option value="flood">Flood control</option>
+          </select>
+        </div>
+      </div>
+      <table class="data-table" id="dischargeTable">
+        <thead>
+          <tr><th>Date & time</th><th>Gate / channel</th><th>Release (m³/s)</th><th>Duration</th><th>Purpose</th><th>Operator</th></tr>
+        </thead>
+        <tbody id="dischargeTbody">
+          <tr><td>Apr 24, 06:00</td><td>Radial gate 3</td><td>1,200</td><td>4 h</td><td>Irrigation release</td><td>R. Patel</td></tr>
+          <tr><td>Apr 24, 08:30</td><td>Power channel</td><td>890</td><td>Continuous</td><td>Hydropower generation</td><td>System (auto)</td></tr>
+          <tr><td>Apr 23, 14:00</td><td>Spillway 1 & 2</td><td>2,400</td><td>6 h</td><td>Flood cushion management</td><td>A. Sharma</td></tr>
+          <tr><td>Apr 23, 09:15</td><td>Canal head works</td><td>640</td><td>8 h</td><td>Drinking water supply</td><td>System (auto)</td></tr>
+          <tr><td>Apr 22, 18:00</td><td>Radial gate 1</td><td>1,050</td><td>5 h</td><td>Scheduled irrigation</td><td>M. Desai</td></tr>
+          <tr><td>Apr 22, 10:30</td><td>Power channel</td><td>920</td><td>Continuous</td><td>Hydropower generation</td><td>System (auto)</td></tr>
+          <tr><td>Apr 21, 07:00</td><td>Radial gate 2</td><td>750</td><td>3 h</td><td>Irrigation release</td><td>D. Bhat</td></tr>
+        </tbody>
+      </table>
+      <div class="btn-row">
+        <button class="btn" onclick="addLogEntry()">+ Add entry</button>
+        <button class="btn-amber btn" onclick="exportTable('discharge')">Export log</button>
+      </div>
+    </div>
+
+    <!-- FULL REPORT PANEL -->
+    <div class="panel" id="panel-report">
+      <div id="reportOutput">
+        <div style="text-align:center;padding:40px;color:var(--text3)">
+          <div style="font-size:32px;margin-bottom:12px">📋</div>
+          <div style="font-size:14px;font-weight:500;margin-bottom:6px">No report generated yet</div>
+          <div style="font-size:13px;margin-bottom:16px">Upload your CSV files and click "Run analysis" to generate a full reservoir management report.</div>
+          <button class="btn-primary btn" onclick="switchTab('upload', document.querySelectorAll('.tab')[0]);switchTab('upload',document.querySelector('.tab'))">Go to upload</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end tabbed card -->
+</div><!-- end main -->
+
+<script>
+/* ───────────────────────────────────────────
+   CLOCK
+─────────────────────────────────────────── */
+function updateClock(){
+  const now=new Date();
+  document.getElementById('clockDisplay').textContent=
+    now.toLocaleString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit',
+      day:'2-digit',month:'short',year:'numeric',hour12:false})+' IST';
+}
+updateClock(); setInterval(updateClock,1000);
+
+/* ───────────────────────────────────────────
+   DAM DATA
+─────────────────────────────────────────── */
+const dams={
+  'Sardar Sarovar':{level:'131.2 m',capPct:78,inflow:'4,820',outflow:'3,210',rain:'38 mm',frl:'138.68 m',mwl:'140.21 m',livePct:76,floodPct:78,spillPct:35,levelBarPct:78,inflowBarPct:72,outflowBarPct:55,rainBarPct:65,state:'Gujarat'},
+  'Bhakra Nangal':{level:'510.6 m',capPct:62,inflow:'2,140',outflow:'1,800',rain:'12 mm',frl:'518.16 m',mwl:'520.04 m',livePct:60,floodPct:45,spillPct:62,levelBarPct:62,inflowBarPct:50,outflowBarPct:45,rainBarPct:30,state:'Himachal Pradesh'},
+  'Tehri Dam':{level:'825.3 m',capPct:71,inflow:'1,920',outflow:'1,650',rain:'28 mm',frl:'830.0 m',mwl:'835.0 m',livePct:69,floodPct:62,spillPct:40,levelBarPct:71,inflowBarPct:58,outflowBarPct:48,rainBarPct:50,state:'Uttarakhand'},
+  'Hirakud Dam':{level:'188.1 m',capPct:55,inflow:'3,400',outflow:'2,900',rain:'44 mm',frl:'192.02 m',mwl:'192.02 m',livePct:53,floodPct:80,spillPct:25,levelBarPct:55,inflowBarPct:82,outflowBarPct:70,rainBarPct:75,state:'Odisha'},
+  'Koyna Dam':{level:'2,131 ft',capPct:68,inflow:'1,100',outflow:'880',rain:'55 mm',frl:'2,163 ft',mwl:'2,163 ft',livePct:66,floodPct:55,spillPct:48,levelBarPct:68,inflowBarPct:62,outflowBarPct:52,rainBarPct:80,state:'Maharashtra'}
+};
+
+function switchDam(name){
+  const d=dams[name]||dams['Sardar Sarovar'];
+  document.getElementById('mLevel').textContent=d.level;
+  document.getElementById('mCap').textContent=d.capPct+'%';
+  document.getElementById('mInflow').textContent=d.inflow+' m³/s';
+  document.getElementById('mOutflow').textContent=d.outflow+' m³/s';
+  document.getElementById('mRain').textContent=d.rain;
+  document.getElementById('mLevelBar').style.width=d.levelBarPct+'%';
+  document.getElementById('mCapBar').style.width=d.capPct+'%';
+  document.getElementById('mInflowBar').style.width=d.inflowBarPct+'%';
+  document.getElementById('mOutflowBar').style.width=d.outflowBarPct+'%';
+  document.getElementById('mRainBar').style.width=d.rainBarPct+'%';
+  document.getElementById('livePct').textContent=d.livePct+'%';
+  document.getElementById('liveFill').style.width=d.livePct+'%';
+  document.getElementById('floodPct').textContent=d.floodPct+'%';
+  document.getElementById('floodFill').style.width=d.floodPct+'%';
+  const spillSafe=d.spillPct<50;
+  document.getElementById('spillPct').textContent=(spillSafe?'Safe — ':'')+d.spillPct+'%';
+  document.getElementById('spillFill').style.width=d.spillPct+'%';
+  showToast('Switched to '+name+' ('+d.state+')');
+}
+
+/* ───────────────────────────────────────────
+   TABS
+─────────────────────────────────────────── */
+function switchTab(id,el){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('panel-'+id).classList.add('active');
+  if(id==='forecast') initForecastChart();
+}
+
+/* ───────────────────────────────────────────
+   CHARTS
+─────────────────────────────────────────── */
+const days14=['Apr 11','Apr 12','Apr 13','Apr 14','Apr 15','Apr 16','Apr 17','Apr 18','Apr 19','Apr 20','Apr 21','Apr 22','Apr 23','Apr 24'];
+const levelData=[128.4,128.9,129.2,129.8,130.1,129.7,130.4,130.9,130.5,131.0,131.2,130.8,131.0,131.2];
+const inflowData=[32,35,38,42,40,38,44,48,45,47,48,50,51,48];
+const frlLine=Array(14).fill(138.68);
+
+let levelChart=null;
+(function initLevelChart(){
+  const ctx=document.getElementById('levelChart').getContext('2d');
+  levelChart=new Chart(ctx,{
+    type:'line',
+    data:{
+      labels:days14,
+      datasets:[
+        {label:'Water level (m)',data:levelData,borderColor:'#1A7A5E',backgroundColor:'rgba(26,122,94,0.08)',fill:true,pointRadius:3,pointHoverRadius:5,tension:0.35,yAxisID:'y',borderWidth:2},
+        {label:'Inflow (×100 m³/s)',data:inflowData,borderColor:'#1A5F9E',backgroundColor:'rgba(26,95,158,0.05)',fill:true,pointRadius:2,tension:0.35,yAxisID:'y2',borderDash:[5,3],borderWidth:1.5},
+        {label:'FRL',data:frlLine,borderColor:'#C0392B',borderDash:[6,4],pointRadius:0,tension:0,yAxisID:'y',borderWidth:1.5}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return c.dataset.label+': '+c.parsed.y;}}}},
+      scales:{
+        y:{position:'left',min:125,max:142,grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{size:10,family:'DM Mono'},color:'#9E9B94',callback:v=>v+' m'}},
+        y2:{position:'right',min:25,max:60,grid:{drawOnChartArea:false},ticks:{font:{size:10,family:'DM Mono'},color:'#1A5F9E',callback:v=>v+'×100'}},
+        x:{grid:{display:false},ticks:{font:{size:10},color:'#9E9B94',maxRotation:30,autoSkip:false}}
+      }
+    }
+  });
+})();
+
+(function initBalanceChart(){
+  const ctx=document.getElementById('balanceChart').getContext('2d');
+  new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['Nov','Dec','Jan','Feb','Mar','Apr'],
+      datasets:[
+        {label:'Inflow (MCM)',data:[3200,2100,1800,1600,2100,2800],backgroundColor:'rgba(26,95,158,0.7)',borderRadius:4},
+        {label:'Outflow (MCM)',data:[2800,1900,1650,1500,1950,2400],backgroundColor:'rgba(26,122,94,0.7)',borderRadius:4}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom',labels:{font:{size:11},boxWidth:12,color:'#6B6760'}}},
+      scales:{
+        x:{grid:{display:false},ticks:{font:{size:10},color:'#9E9B94'}},
+        y:{grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{size:10,family:'DM Mono'},color:'#9E9B94'}}
+      }
+    }
+  });
+})();
+
+(function initAgriChart(){
+  const ctx=document.getElementById('agriChart').getContext('2d');
+  new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['Jun','Jul','Aug','Sep','Oct','Nov'],
+      datasets:[
+        {label:'Scheduled release',data:[210,380,420,390,280,140],backgroundColor:'rgba(26,122,94,0.7)',borderRadius:3},
+        {label:'Actual demand',data:[195,410,450,370,310,120],backgroundColor:'rgba(184,106,0,0.7)',borderRadius:3}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{display:false},ticks:{font:{size:10},color:'#9E9B94'}},
+        y:{grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{size:10,family:'DM Mono'},color:'#9E9B94',callback:v=>v+' MCM'}}
+      }
+    }
+  });
+})();
+
+let forecastChartInit=false;
+function initForecastChart(){
+  if(forecastChartInit) return;
+  forecastChartInit=true;
+  const ctx=document.getElementById('forecastChart').getContext('2d');
+  const colors=['rgba(26,122,94,0.7)','rgba(184,106,0,0.7)','rgba(192,57,43,0.7)','rgba(192,57,43,0.7)','rgba(184,106,0,0.7)','rgba(26,122,94,0.7)','rgba(26,122,94,0.7)'];
+  new Chart(ctx,{
+    type:'bar',
+    data:{
+      labels:['Apr 25','Apr 26','Apr 27','Apr 28','Apr 29','Apr 30','May 1'],
+      datasets:[{label:'Forecast inflow (m³/s)',data:[4920,5200,6800,7400,5600,4100,3800],backgroundColor:colors,borderRadius:4}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{grid:{display:false},ticks:{font:{size:10},color:'#9E9B94'}},
+        y:{grid:{color:'rgba(0,0,0,0.04)'},ticks:{font:{size:10,family:'DM Mono'},color:'#9E9B94',callback:v=>v.toLocaleString()+' m³/s'},min:3000}
+      }
+    }
+  });
+}
+
+/* ───────────────────────────────────────────
+   FILE UPLOAD
+─────────────────────────────────────────── */
+const uploadedFiles={weather:null,agricultural:null,dam:null};
+
+function handleFileUpload(input,type){
+  const file=input.files[0];
+  if(!file) return;
+  uploadedFiles[type]=file;
+  const uz=document.getElementById('uz-'+type);
+  uz.classList.add('loaded');
+  const fn=document.getElementById('fn-'+type);
+  fn.textContent='✓ '+file.name;
+  fn.style.display='block';
+  addToFileList(file,type);
+  showToast(file.name+' uploaded successfully');
+}
+
+function addToFileList(file,type){
+  const list=document.getElementById('fileList');
+  const existing=list.querySelector('[data-type="'+type+'"]');
+  const size=(file.size/1024).toFixed(1)+' KB';
+  const item=document.createElement('div');
+  item.className='file-item'; item.setAttribute('data-type',type);
+  item.innerHTML=`<div><div class="file-name">${file.name}</div><div class="file-size">${size} · CSV</div></div><span class="badge badge-ready">Ready</span>`;
+  if(existing) existing.replaceWith(item);
+  else list.appendChild(item);
+}
+
+/* ───────────────────────────────────────────
+   SAMPLE DATA LOAD
+─────────────────────────────────────────── */
+function showSampleData(){
+  showLoading('Loading sample data...');
+  setTimeout(()=>{
+    hideLoading();
+    document.getElementById('fileList').innerHTML=`
+      <div class="file-item"><div><div class="file-name">sample_weather_apr2026.csv</div><div class="file-size">14 days · 8 columns · 336 rows</div></div><span class="badge badge-ready">Ready</span></div>
+      <div class="file-item"><div><div class="file-name">sample_agri_kharif2026.csv</div><div class="file-size">4 districts · 6 columns · 24 rows</div></div><span class="badge badge-ready">Ready</span></div>
+      <div class="file-item"><div><div class="file-name">sample_sensor_log.csv</div><div class="file-size">96 entries · 10 columns · 96 rows</div></div><span class="badge badge-ready">Ready</span></div>`;
+    ['weather','agricultural','dam'].forEach(t=>{
+      document.getElementById('uz-'+t).classList.add('loaded');
+      const fn=document.getElementById('fn-'+t);
+      fn.textContent='✓ Sample data loaded'; fn.style.display='block';
+    });
+    showToast('Sample data loaded — ready to analyse');
+  },1200);
+}
+
+/* ───────────────────────────────────────────
+   PREVIEW DATA
+─────────────────────────────────────────── */
+function previewData(){
+  const sampleRows=[
+    ['date','rainfall_mm','max_temp_c','min_temp_c','wind_kmh','humidity_pct','evaporation_mm','cloud_cover'],
+    ['2026-04-11','22.4','34.2','24.1','18','72','4.8','5'],
+    ['2026-04-12','18.6','33.8','23.9','15','68','5.1','4'],
+    ['2026-04-13','31.2','32.5','22.8','22','78','4.2','6'],
+    ['2026-04-14','38.0','31.0','22.0','25','82','3.9','7'],
+    ['2026-04-15','15.5','33.5','23.5','12','70','5.3','3'],
+  ];
+  let html='<table><thead><tr>'+sampleRows[0].map(h=>`<th>${h}</th>`).join('')+'</tr></thead><tbody>';
+  for(let i=1;i<sampleRows.length;i++) html+='<tr>'+sampleRows[i].map(c=>`<td>${c}</td>`).join('')+'</tr>';
+  html+='</tbody></table>';
+  document.getElementById('csvPreviewTable').innerHTML=html;
+  document.getElementById('csvPreviewArea').style.display='block';
+  showToast('Showing preview of weather data');
+}
+
+/* ───────────────────────────────────────────
+   RUN ANALYSIS
+─────────────────────────────────────────── */
+function runAnalysis(){
+  const steps=['Reading CSV files...','Computing inflow statistics...','Calculating irrigation demand...','Running flood risk model...','Building report...'];
+  let i=0;
+  showLoading(steps[0]);
+  const iv=setInterval(()=>{
+    i++;
+    if(i<steps.length){
+      document.getElementById('loadingText').textContent=steps[i];
+    } else {
+      clearInterval(iv);
+      hideLoading();
+      buildReport();
+      switchTab('report',document.querySelectorAll('.tab')[4]);
+      showToast('Analysis complete — report ready');
+    }
+  },600);
+}
+
+function buildReport(){
+  const dam=document.getElementById('damSelect').value;
+  const html=`
+<div class="report-section">
+  <div style="background:var(--green-bg);border:1px solid var(--green-light);border-radius:var(--radius-lg);padding:16px 18px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between">
+    <div>
+      <div style="font-size:16px;font-weight:600;color:var(--green)">Reservoir Management Report</div>
+      <div style="font-size:12px;color:var(--text2);margin-top:3px">${dam} · Generated ${new Date().toLocaleString('en-IN',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})} IST</div>
+    </div>
+    <button class="btn" onclick="exportReport()">⬇ Export PDF</button>
+  </div>
+</div>
+<div class="report-section">
+  <div class="report-section-title">Executive summary</div>
+  <div style="font-size:13px;color:var(--text2);line-height:1.8">
+    The ${dam} reservoir is currently at <strong style="color:var(--text)">78% of full capacity</strong> with a water level of 131.2 m against an FRL of 138.68 m. Inflow rates are 12% above seasonal average at 4,820 m³/s, driven by above-normal rainfall of 38 mm in the last 24 hours. Flood cushion usage is at 78%, requiring attention. Agricultural demand from 4 downstream districts totals 689 MCM against an allocation of 637 MCM — a shortfall of 52 MCM primarily affecting the Vadodara district.
+  </div>
+</div>
+<div class="analysis-grid" style="margin-top:14px">
+  <div class="analysis-card ana-green"><div class="ana-title">Reservoir health</div><div class="ana-val">Good</div><div class="ana-sub">Within safe operating range</div></div>
+  <div class="analysis-card ana-amber"><div class="ana-title">Flood risk (7d)</div><div class="ana-val">Moderate–High</div><div class="ana-sub">Apr 27–28 requires action</div></div>
+  <div class="analysis-card ana-amber"><div class="ana-title">Irrigation deficit</div><div class="ana-val">52 MCM</div><div class="ana-sub">Vadodara needs priority release</div></div>
+</div>
+<div class="report-section" style="margin-top:16px">
+  <div class="report-section-title">Key recommendations</div>
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <div class="alert alert-critical"><span class="alert-icon">🔴</span><div><strong>Immediate:</strong> Initiate controlled pre-release of 1,500 m³/s via spillways 1 & 2 on Apr 26 to build flood cushion before the Apr 27–28 high-inflow event.</div></div>
+    <div class="alert alert-warning"><span class="alert-icon">🟡</span><div><strong>Short-term:</strong> Increase canal release to Vadodara district by 30 MCM over next 5 days to address irrigation deficit before Kharif crop critical period.</div></div>
+    <div class="alert alert-warning"><span class="alert-icon">🟡</span><div><strong>Operational:</strong> Schedule overdue sedimentation survey within 7 days. Accumulated silt estimated at 2.4% above baseline — approaching trigger threshold.</div></div>
+    <div class="alert alert-success"><span class="alert-icon">🟢</span><div><strong>Routine:</strong> Hydropower generation can continue at current 890 m³/s discharge rate. Efficiency is within optimal range at this water level.</div></div>
+  </div>
+</div>
+<div class="report-section" style="margin-top:16px">
+  <div class="report-section-title">Data quality</div>
+  <table class="data-table">
+    <thead><tr><th>Dataset</th><th>Rows</th><th>Missing values</th><th>Date range</th><th>Quality</th></tr></thead>
+    <tbody>
+      <tr><td>Weather data</td><td>336</td><td>0</td><td>Apr 11–24, 2026</td><td><span class="badge badge-ready">Complete</span></td></tr>
+      <tr><td>Agricultural data</td><td>24</td><td>2</td><td>Jun–Nov 2025 season</td><td><span class="badge badge-pending">Minor gaps</span></td></tr>
+      <tr><td>Dam sensor log</td><td>96</td><td>0</td><td>Apr 24, 2026 (24h)</td><td><span class="badge badge-ready">Complete</span></td></tr>
+    </tbody>
+  </table>
+</div>`;
+  document.getElementById('reportOutput').innerHTML=html;
+}
+
+/* ───────────────────────────────────────────
+   ALERTS
+─────────────────────────────────────────── */
+function refreshAlerts(){
+  showLoading('Refreshing alerts...');
+  setTimeout(()=>{
+    hideLoading();
+    document.getElementById('alertTime').textContent='Last checked: '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false})+' IST';
+    showToast('Alerts refreshed — 3 active alerts');
+  },800);
+}
+
+/* ───────────────────────────────────────────
+   DISCHARGE FILTER
+─────────────────────────────────────────── */
+const allDischargeRows=[
+  ['Apr 24, 06:00','Radial gate 3','1,200','4 h','Irrigation release','R. Patel'],
+  ['Apr 24, 08:30','Power channel','890','Continuous','Hydropower generation','System (auto)'],
+  ['Apr 23, 14:00','Spillway 1 & 2','2,400','6 h','Flood cushion management','A. Sharma'],
+  ['Apr 23, 09:15','Canal head works','640','8 h','Drinking water supply','System (auto)'],
+  ['Apr 22, 18:00','Radial gate 1','1,050','5 h','Scheduled irrigation','M. Desai'],
+  ['Apr 22, 10:30','Power channel','920','Continuous','Hydropower generation','System (auto)'],
+  ['Apr 21, 07:00','Radial gate 2','750','3 h','Irrigation release','D. Bhat']
+];
+function filterDischarge(val){
+  const tbody=document.getElementById('dischargeTbody');
+  const rows=val==='all'?allDischargeRows:allDischargeRows.filter(r=>{
+    if(val==='irrigation') return r[4].toLowerCase().includes('irrigation');
+    if(val==='hydro') return r[4].toLowerCase().includes('hydro');
+    if(val==='flood') return r[4].toLowerCase().includes('flood');
+    return true;
+  });
+  tbody.innerHTML=rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('');
+}
+
+/* ───────────────────────────────────────────
+   EXPORT UTILITIES
+─────────────────────────────────────────── */
+function exportTable(type){
+  let csv='';
+  if(type==='agri'){
+    csv='District,Crop Area (ha),Demand (MCM),Allocated (MCM),Efficiency,Status\n';
+    csv+='Bharuch,42000,185,180,97.3%,Met\nNarmada,38200,162,145,89.5%,Partial\nAnand,51000,214,214,100%,Met\nVadodara,29800,128,98,76.6%,Deficit\n';
+  } else {
+    csv='Date/Time,Gate,Release (m³/s),Duration,Purpose,Operator\n';
+    allDischargeRows.forEach(r=>{ csv+=r.join(',')+'\n'; });
+  }
+  downloadCSV(csv,'dam_'+type+'_export.csv');
+  showToast('Exported to CSV');
+}
+function exportForecast(){
+  let csv='Date,Forecast Inflow (m³/s),Rainfall (mm),Risk Level\n';
+  csv+='Apr 25,4920,22,Low\nApr 26,5200,35,Moderate\nApr 27,6800,58,High\nApr 28,7400,72,High\nApr 29,5600,41,Moderate\nApr 30,4100,18,Low\nMay 1,3800,10,Low\n';
+  downloadCSV(csv,'forecast_7day.csv');
+  showToast('Forecast exported');
+}
+function downloadCSV(content,filename){
+  const blob=new Blob([content],{type:'text/csv'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=filename;
+  a.click();
+}
+function exportReport(){ showToast('PDF export: connect to server for full PDF generation'); }
+
+/* ───────────────────────────────────────────
+   ADD LOG ENTRY
+─────────────────────────────────────────── */
+function addLogEntry(){
+  const tbody=document.getElementById('dischargeTbody');
+  const now=new Date();
+  const ts=now.toLocaleDateString('en-IN',{day:'2-digit',month:'short'})+', '+now.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:false});
+  const newRow=`<tr style="background:var(--green-bg)"><td>${ts}</td><td>Radial gate 4</td><td>—</td><td>—</td><td>Manual entry</td><td>New entry</td></tr>`;
+  tbody.insertAdjacentHTML('afterbegin',newRow);
+  showToast('New log entry added');
+}
+
+/* ───────────────────────────────────────────
+   REPORT GENERATORS
+─────────────────────────────────────────── */
+function generateAgriReport(){
+  switchTab('report',document.querySelectorAll('.tab')[4]);
+  buildReport();
+  showToast('Agricultural report generated');
+}
+function generateDischargeSchedule(){
+  switchTab('report',document.querySelectorAll('.tab')[4]);
+  document.getElementById('reportOutput').innerHTML=`
+<div class="report-section">
+  <div style="background:var(--amber-bg);border:1px solid var(--amber-light);border-radius:var(--radius-lg);padding:14px 16px;margin-bottom:14px">
+    <div style="font-size:15px;font-weight:600;color:var(--amber)">Pre-emptive discharge schedule — Apr 25–28</div>
+    <div style="font-size:12px;color:var(--text2);margin-top:2px">Based on 7-day IMD inflow forecast · Sardar Sarovar Dam</div>
+  </div>
+</div>
+<div class="report-section">
+  <table class="data-table">
+    <thead><tr><th>Date</th><th>Time</th><th>Gate</th><th>Release target (m³/s)</th><th>Purpose</th><th>Priority</th></tr></thead>
+    <tbody>
+      <tr><td>Apr 25</td><td>06:00</td><td>Spillway 1</td><td>800</td><td>Pre-emptive flood cushion</td><td><span class="badge badge-ready">Normal</span></td></tr>
+      <tr><td>Apr 26</td><td>06:00</td><td>Spillway 1 & 2</td><td>1,500</td><td>Pre-emptive flood release</td><td><span class="badge badge-pending">Elevated</span></td></tr>
+      <tr><td>Apr 26</td><td>14:00</td><td>Radial gate 2</td><td>400</td><td>Irrigation (Vadodara priority)</td><td><span class="badge badge-pending">Elevated</span></td></tr>
+      <tr><td>Apr 27</td><td>00:00</td><td>Spillway 1,2,3</td><td>3,000</td><td>Peak inflow management</td><td><span class="badge badge-error">Critical</span></td></tr>
+      <tr><td>Apr 27</td><td>12:00</td><td>Monitor & adjust</td><td>TBD</td><td>Real-time adjustment</td><td><span class="badge badge-error">Critical</span></td></tr>
+      <tr><td>Apr 28</td><td>06:00</td><td>Spillway 1 & 2</td><td>2,500</td><td>Sustained high-inflow response</td><td><span class="badge badge-error">Critical</span></td></tr>
+    </tbody>
+  </table>
+</div>
+<div class="alert alert-warning" style="margin-top:12px">
+  <span class="alert-icon">⚠</span>
+  <div><strong>Coordination required:</strong> Notify district collectors of Bharuch, Narmada, and Vadodara at least 12 hours before each major release. Ensure downstream flood warning systems are active from Apr 26 onward.</div>
+</div>`;
+  showToast('Discharge schedule generated');
+}
+
+/* ───────────────────────────────────────────
+   LOADING & TOAST
+─────────────────────────────────────────── */
+function showLoading(msg){
+  document.getElementById('loadingText').textContent=msg||'Processing...';
+  document.getElementById('loadingOverlay').classList.add('show');
+}
+function hideLoading(){ document.getElementById('loadingOverlay').classList.remove('show'); }
+
+let toastTimer=null;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  if(toastTimer) clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),3000);
+}
+</script>
+</body>
+</html>
